@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>As the Crow Flies</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#03070B; --void-2:#071118; --panel:rgba(7,17,24,.86);
+    --ink:#DCEEF2; --ink-dim:#5E7A82; --hairline:#133743; --grid:#0D2630;
+    --signal:#4DF3FF; --signal-dim:#1E8E99; --flare:#FF8A1F; --flare-dim:#6B3A10;
+    --display:'Barlow Condensed',sans-serif; --body:'IBM Plex Sans',sans-serif; --mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--void);color:var(--ink);font-family:var(--body);height:100%;overflow:hidden;}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:520px;margin:0 auto;background:var(--void);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:32px 32px;background-position:-1px -1px;}
+  #app::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(to bottom,rgba(3,7,11,.9),rgba(3,7,11,.25) 25%,rgba(3,7,11,.25) 75%,rgba(3,7,11,.9));z-index:0;}
+  .view{flex:1;display:none;flex-direction:column;overflow-y:auto;position:relative;z-index:1;}
+  .view.active{display:flex;}
+  .statusbar{padding:16px 20px 0;font-family:var(--display);font-weight:600;font-size:12px;letter-spacing:.32em;text-transform:uppercase;
+    color:var(--signal);display:flex;justify-content:space-between;flex-shrink:0;}
+  .statusbar > span:last-child{color:var(--ink-dim);font-family:var(--mono);letter-spacing:.08em;font-size:11px;font-weight:400;}
+  .statusbar::after{content:none}
+  .content{flex:1;padding:12px 20px 24px;overflow-y:auto;}
+  .content::before{content:"";display:block;height:1px;background:linear-gradient(90deg,var(--signal),transparent);opacity:.7;margin:0 0 18px;}
+  h1,h2,h3{font-family:var(--display);margin:0;}
+  .wordmark-small{font-family:var(--display);font-weight:600;font-size:12px;letter-spacing:.32em;}
+  .wordmark-small .lime{color:inherit;}
+
+  /* ---- buttons ---- */
+  .btn{display:block;width:100%;text-align:center;font-family:var(--display);font-weight:600;font-size:15px;
+    letter-spacing:.32em;text-transform:uppercase;padding:14px 0;border-radius:0;border:1px solid var(--signal);cursor:pointer;
+    color:var(--signal);background:rgba(77,243,255,.05);box-shadow:0 0 18px rgba(77,243,255,.22), inset 0 0 14px rgba(77,243,255,.08);}
+  .btn-primary{background:rgba(77,243,255,.12);}
+  .btn-ghost{box-shadow:none;background:transparent;border-color:var(--hairline);color:var(--signal);}
+  .btn-flare{border-color:var(--flare);color:var(--flare);background:rgba(255,138,31,.07);
+    box-shadow:0 0 18px rgba(255,138,31,.22), inset 0 0 14px rgba(255,138,31,.08);}
+  .btn:disabled{opacity:.3;box-shadow:none;}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row .btn{flex:1;}
+
+  /* ---- panels ---- */
+  .panelish,.setup-card,.stat-tile,.formula-note{position:relative;background:var(--panel);border:1px solid var(--hairline);border-radius:0;}
+  .setup-card::before,.stat-tile::before{content:"";position:absolute;top:-1px;left:-1px;width:10px;height:10px;border-top:1px solid var(--signal);border-left:1px solid var(--signal);}
+  .setup-card::after,.stat-tile::after{content:"";position:absolute;bottom:-1px;right:-1px;width:10px;height:10px;border-bottom:1px solid var(--signal);border-right:1px solid var(--signal);}
+
+  /* ---- home ---- */
+  .hero-block{margin:18px 0 28px;}
+  .hero-block h1{font-size:46px;font-weight:600;line-height:.98;letter-spacing:.02em;text-transform:uppercase;}
+  .hero-block .lime{color:var(--signal);text-shadow:0 0 18px rgba(77,243,255,.5);}
+  .hero-block p{font-family:var(--body);color:var(--ink-dim);font-size:13px;margin-top:12px;line-height:1.6;max-width:380px;}
+  .section-title{font-family:var(--display);font-weight:500;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--ink-dim);margin:28px 0 12px;}
+  .history-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--hairline);}
+  .history-row .hl{font-family:var(--mono);font-size:12px;}
+  .history-row .hr{font-family:var(--display);font-weight:600;font-size:22px;color:var(--signal);text-shadow:0 0 12px rgba(77,243,255,.4);}
+  .history-row .hd{font-family:var(--mono);font-size:10px;color:var(--ink-dim);margin-top:3px;letter-spacing:.06em;}
+  .empty-note{font-family:var(--mono);font-size:11px;color:var(--ink-dim);padding:20px 0;text-align:center;letter-spacing:.06em;}
+  .stat-tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px;}
+  .stat-tile{padding:14px 8px;text-align:center;}
+  .stat-tile .num{font-family:var(--display);font-weight:600;font-size:26px;}
+  .stat-tile .lbl{font-family:var(--mono);font-size:9px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.14em;margin-top:4px;}
+
+  /* ---- setup ---- */
+  .setup-card{padding:16px;margin-bottom:14px;}
+  .setup-label{font-family:var(--display);font-weight:500;font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.28em;margin-bottom:8px;}
+  .setup-value{font-family:var(--mono);font-size:13px;color:var(--signal);letter-spacing:.04em;}
+  .setup-sub{font-family:var(--body);font-size:12px;color:var(--ink-dim);margin-top:4px;}
+  .field-row{display:flex;gap:10px;margin-top:10px;}
+  input[type=number],input[type=range]{width:100%;}
+  input[type=number]{background:var(--void);border:1px solid var(--hairline);color:var(--ink);
+    font-family:var(--mono);font-size:14px;padding:10px;border-radius:0;}
+  input[type=number]:focus{outline:none;border-color:var(--signal);}
+  .compass-wrap{margin-top:14px;}
+  .compass-readout{font-family:var(--display);font-weight:600;font-size:34px;color:var(--signal);text-align:center;margin-bottom:6px;
+    text-shadow:0 0 16px rgba(77,243,255,.45);letter-spacing:.08em;}
+  input[type=range]{-webkit-appearance:none;height:2px;background:var(--hairline);border-radius:0;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:22px;border-radius:0;background:var(--signal);cursor:pointer;box-shadow:0 0 10px var(--signal);}
+  .tab-toggle{display:flex;gap:6px;margin-bottom:14px;}
+  .tab-btn{flex:1;padding:9px 0;text-align:center;font-family:var(--display);font-weight:600;font-size:12px;text-transform:uppercase;
+    letter-spacing:.22em;border-radius:0;border:1px solid var(--hairline);color:var(--ink-dim);cursor:pointer;background:transparent;}
+  .tab-btn.active{background:rgba(77,243,255,.1);color:var(--signal);border-color:var(--signal);}
+  .warn-box{font-family:var(--mono);font-size:11px;color:var(--flare);background:rgba(255,138,31,.06);
+    border:1px solid var(--flare-dim);border-radius:0;padding:10px 12px;margin-top:10px;line-height:1.6;}
+  .manual-link{font-family:var(--mono);font-size:11px;color:var(--ink-dim);text-decoration:underline;
+    margin-top:12px;cursor:pointer;text-align:center;}
+  .manual-fields{margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline);}
+  .gps-diag{font-family:var(--mono);font-size:10px;color:var(--flare);margin-top:8px;line-height:1.5;}
+  .gps-fixes{position:absolute;top:44px;left:16px;font-family:var(--mono);font-size:10px;z-index:10;
+    padding:4px 10px;border:1px solid var(--hairline);background:var(--void);color:var(--ink-dim);letter-spacing:.06em;}
+
+  /* ---- race ---- */
+  .race-map-wrap{flex:1;background:rgba(3,7,11,.55);position:relative;overflow:hidden;min-height:280px;border-bottom:1px solid var(--hairline);}
+  .race-hud-top{position:absolute;top:14px;right:14px;background:var(--void);
+    color:var(--flare);font-family:var(--mono);font-size:12px;font-weight:600;padding:7px 16px;border:1px solid var(--flare-dim);
+    z-index:10;display:flex;gap:6px;letter-spacing:.08em;white-space:nowrap;box-shadow:0 0 14px rgba(255,138,31,.2);}
+  .race-hud-top .lbl{color:var(--ink-dim);font-weight:400;}
+  .race-stats{flex-shrink:0;background:var(--void);display:grid;grid-template-columns:1fr 1fr 1fr;
+    border-top:1px solid var(--hairline);}
+  .race-stat{text-align:center;padding:12px 0;border-right:1px solid var(--hairline);}
+  .race-stat:last-child{border-right:none;}
+  .race-stat .num{font-family:var(--display);font-weight:600;font-size:28px;color:var(--ink);}
+  .race-stat .lbl{font-family:var(--mono);font-size:9px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.18em;margin-top:1px;}
+  .race-actions{padding:14px 20px 20px;flex-shrink:0;background:var(--void);}
+  .gps-status{position:absolute;top:14px;left:16px;font-family:var(--mono);font-size:10px;z-index:10;
+    padding:5px 10px;border:1px solid var(--hairline);background:var(--void);letter-spacing:.06em;}
+  .gps-status.ok{color:var(--signal);border-color:var(--signal-dim);}
+  .gps-status.wait{color:var(--ink-dim);}
+
+  /* ---- score ---- */
+  .score-content{align-items:center;text-align:center;}
+  .win-tag{font-family:var(--display);font-weight:500;font-size:12px;letter-spacing:.34em;color:var(--signal);text-transform:uppercase;margin-top:6px;}
+  .score-num{font-family:var(--display);font-weight:600;font-size:110px;line-height:.9;margin:10px 0 0;letter-spacing:.02em;
+    text-shadow:0 0 28px rgba(77,243,255,.5);}
+  .score-caption{font-family:var(--mono);font-size:10px;color:var(--ink-dim);letter-spacing:.3em;text-transform:uppercase;margin:8px 0 18px;}
+  .route-compare{width:100%;background:rgba(3,7,11,.7);border:1px solid var(--hairline);padding:12px 8px;margin-bottom:14px;}
+  .stat-grid{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin-bottom:16px;}
+  .stat-grid > div{border:1px solid var(--hairline);padding:9px 4px;background:var(--panel);}
+  .stat-grid .num{font-family:var(--mono);font-size:13px;}
+  .stat-grid .lbl{font-family:var(--mono);font-size:8px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.14em;margin-top:3px;}
+  .formula-note{font-family:var(--mono);font-size:10px;color:var(--ink-dim);line-height:1.7;text-align:left;padding:12px;margin-bottom:16px;}
+
+  /* ---- nav ---- */
+  .navbar{height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;
+    border-top:1px solid var(--hairline);background:var(--void);position:relative;z-index:2;}
+  .nav-item{font-family:var(--display);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.28em;color:var(--ink-dim);
+    text-align:center;cursor:pointer;padding:4px 14px;}
+  .nav-item.active{color:var(--signal);text-shadow:0 0 10px rgba(77,243,255,.5);}
+  .nav-item .dot{width:14px;height:1px;background:currentColor;margin:0 auto 7px;}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <div class="view active" id="view-home">
+    <div class="statusbar"><span class="wordmark-small">AS THE <span class="lime">CROW</span> FLIES</span><span id="clock"></span></div>
+    <div class="content">
+      <div class="hero-block">
+        <h1>Find the <span class="lime">line.</span><br>Fly it.</h1>
+        <p>Set a start and a finish. The app draws the straight line between them. Everything else — the fences, the traffic, the shortcuts — is up to you.</p>
+      </div>
+      <button class="btn btn-primary" onclick="goSetup()">New race</button>
+
+      <div class="section-title">Your stats</div>
+      <div class="stat-tiles" id="home-stats"></div>
+
+      <div class="section-title">Race history</div>
+      <div id="home-history"><div class="empty-note">No races yet. Your first flight starts above.</div></div>
+    </div>
+    <div class="navbar">
+      <div class="nav-item active" onclick="showView('view-home')"><div class="dot"></div>Home</div>
+      <div class="nav-item" onclick="showView('view-profile')"><div class="dot"></div>Profile</div>
+    </div>
+  </div>
+
+  <!-- ============ SETUP ============ -->
+  <div class="view" id="view-setup">
+    <div class="statusbar"><span class="wordmark-small">NEW RACE</span><span></span></div>
+    <div class="content">
+      <div class="setup-card">
+        <div class="setup-label">Step 1 — Start point</div>
+        <div class="setup-value" id="start-status">Not set</div>
+        <div class="setup-sub">Uses your current GPS location.</div>
+        <button class="btn btn-ghost" style="margin-top:12px;" onclick="captureStart()">Set start here</button>
+        <div class="manual-link" onclick="toggleManual('start')">Enter coordinates manually</div>
+        <div class="manual-fields" id="manual-start" style="display:none;">
+          <div class="field-row">
+            <div style="flex:1;"><div class="setup-sub">Latitude</div><input type="number" id="manual-start-lat" step="0.00001" placeholder="e.g. 40.7484"></div>
+            <div style="flex:1;"><div class="setup-sub">Longitude</div><input type="number" id="manual-start-lon" step="0.00001" placeholder="e.g. -73.9857"></div>
+          </div>
+          <button class="btn btn-ghost" style="margin-top:10px;" onclick="applyManualStart()">Use these coordinates</button>
+        </div>
+      </div>
+
+      <div class="setup-card">
+        <div class="setup-label">Step 2 — Finish point</div>
+        <div class="tab-toggle">
+          <div class="tab-btn active" id="tab-manual" onclick="setFinishMode('manual')">By distance</div>
+          <div class="tab-btn" id="tab-walk" onclick="setFinishMode('walk')">Walk &amp; drop pin</div>
+        </div>
+
+        <div id="finish-manual">
+          <div class="field-row">
+            <div style="flex:1;">
+              <div class="setup-sub">Distance (meters)</div>
+              <input type="number" id="dist-input" value="500" min="20" max="20000">
+            </div>
+          </div>
+          <div class="compass-wrap">
+            <div class="compass-readout" id="bearing-readout">0° N</div>
+            <input type="range" id="bearing-slider" min="0" max="359" value="0" oninput="updateBearing(this.value)">
+          </div>
+        </div>
+
+        <div id="finish-walk" style="display:none;">
+          <div class="setup-sub" style="margin:6px 0 12px;">Walk to your finish line, then tap below.</div>
+          <button class="btn btn-ghost" onclick="captureFinishWalk()">Drop finish pin here</button>
+          <div class="manual-link" onclick="toggleManual('finish')">Enter coordinates manually</div>
+          <div class="manual-fields" id="manual-finish" style="display:none;">
+            <div class="field-row">
+              <div style="flex:1;"><div class="setup-sub">Latitude</div><input type="number" id="manual-finish-lat" step="0.00001" placeholder="e.g. 40.7527"></div>
+              <div style="flex:1;"><div class="setup-sub">Longitude</div><input type="number" id="manual-finish-lon" step="0.00001" placeholder="e.g. -73.9772"></div>
+            </div>
+            <button class="btn btn-ghost" style="margin-top:10px;" onclick="applyManualFinish()">Use these coordinates</button>
+          </div>
+        </div>
+
+        <div class="setup-value" id="finish-status" style="margin-top:12px;">Not set</div>
+      </div>
+
+      <div class="warn-box">Follow the Crow Line as closely as you can, but stay on legal, publicly accessible, and safe routes. No fences, no highways, no private property. The app scores your route — it never tells you where to walk.</div>
+
+      <button class="btn btn-primary" style="margin-top:18px;" id="start-race-btn" disabled onclick="beginRace()">Start race</button>
+      <button class="btn btn-ghost" style="margin-top:10px;" onclick="showView('view-home')">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ============ RACE ============ -->
+  <div class="view" id="view-race">
+    <div class="race-map-wrap">
+      <div class="gps-status wait" id="gps-status">Waiting for GPS…</div>
+      <div class="gps-fixes" id="gps-fixes">Fixes: 0</div>
+      <div class="race-hud-top"><span class="lbl">DEVIATION</span>&nbsp;<span id="hud-deviation">— FT</span></div>
+      <svg id="race-svg" width="100%" height="100%" viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="race-stats">
+      <div class="race-stat"><div class="num" id="stat-time">00:00</div><div class="lbl">Time</div></div>
+      <div class="race-stat"><div class="num" id="stat-dist">0.00</div><div class="lbl">Miles</div></div>
+      <div class="race-stat"><div class="num" id="stat-straight">—</div><div class="lbl">Straight</div></div>
+    </div>
+    <div class="race-actions">
+      <button class="btn btn-flare" onclick="finishRace(true)">I've arrived</button>
+      <button class="btn btn-ghost" style="margin-top:10px;" onclick="simulateStep()">Simulate step (demo — no GPS needed)</button>
+      <div class="gps-diag" id="race-gps-diag"></div>
+    </div>
+  </div>
+
+  <!-- ============ SCORE ============ -->
+  <div class="view" id="view-score">
+    <div class="statusbar"><span class="wordmark-small">RESULT</span><span></span></div>
+    <div class="content score-content">
+      <div class="win-tag" id="score-tag">Flight complete</div>
+      <div class="score-num" id="score-num">—</div>
+      <div class="score-caption">Crow Score</div>
+
+      <div class="route-compare">
+        <svg id="result-svg" width="100%" height="150" viewBox="-100 -50 200 100"></svg>
+      </div>
+
+      <div class="stat-grid" id="result-stats"></div>
+
+      <div class="formula-note">Crow Score = 65% straightness (ideal distance ÷ actual distance) + 35% pace vs. a 12 min/km reference walking pace, capped at 120. This is a placeholder formula — a real launch would calibrate it against community baselines per route and activity type.</div>
+
+      <button class="btn btn-primary" onclick="goSetup()">Race again</button>
+      <button class="btn btn-ghost" style="margin-top:10px;" onclick="showView('view-home')">Back home</button>
+    </div>
+  </div>
+
+  <!-- ============ PROFILE ============ -->
+  <div class="view" id="view-profile">
+    <div class="statusbar"><span class="wordmark-small">PROFILE</span><span></span></div>
+    <div class="content">
+      <div class="hero-block" style="margin-top:6px;">
+        <h1 style="font-size:22px;">Your flights</h1>
+      </div>
+      <div class="stat-tiles" id="profile-stats"></div>
+      <div class="section-title">All races</div>
+      <div id="profile-history"><div class="empty-note">No races yet.</div></div>
+      <button class="btn btn-ghost" style="margin-top:20px;" onclick="clearHistory()">Clear history</button>
+    </div>
+    <div class="navbar">
+      <div class="nav-item" onclick="showView('view-home')"><div class="dot"></div>Home</div>
+      <div class="nav-item active" onclick="showView('view-profile')"><div class="dot"></div>Profile</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------------- geo helpers ---------------- */
+const R_EARTH = 6371000;
+function toRad(d){return d*Math.PI/180;}
+function toDeg(r){return r*180/Math.PI;}
+
+function haversine(lat1,lon1,lat2,lon2){
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return 2*R_EARTH*Math.asin(Math.sqrt(a));
+}
+function destPoint(lat0,lon0,bearingDeg,distM){
+  const brng = toRad(bearingDeg);
+  const lat1 = toRad(lat0), lon1 = toRad(lon0);
+  const lat2 = Math.asin(Math.sin(lat1)*Math.cos(distM/R_EARTH) + Math.cos(lat1)*Math.sin(distM/R_EARTH)*Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng)*Math.sin(distM/R_EARTH)*Math.cos(lat1), Math.cos(distM/R_EARTH)-Math.sin(lat1)*Math.sin(lat2));
+  return {lat: toDeg(lat2), lon: toDeg(lon2)};
+}
+function toLocal(lat,lon,lat0,lon0){
+  const x = toRad(lon-lon0) * Math.cos(toRad(lat0)) * R_EARTH;
+  const y = toRad(lat-lat0) * R_EARTH;
+  return {x,y};
+}
+function pointToSegDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay;
+  const lenSq = dx*dx+dy*dy;
+  let t = lenSq===0?0:((px-ax)*dx+(py-ay)*dy)/lenSq;
+  t = Math.max(0,Math.min(1,t));
+  const cx=ax+t*dx, cy=ay+t*dy;
+  return Math.hypot(px-cx,py-cy);
+}
+
+/* ---------------- state ---------------- */
+let start=null, finish=null, finishMode='manual', bearing=0;
+let watchId=null, path=[], pathLocal=[], startTime=null, timerInt=null;
+let cumDist=0, lastPoint=null, deviations=[], fixCount=0;
+
+/* ---------------- nav ---------------- */
+function showView(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id==='view-home') renderHome();
+  if(id==='view-profile') renderProfile();
+}
+function goSetup(){
+  start=null; finish=null; path=[]; pathLocal=[]; cumDist=0; lastPoint=null; deviations=[];
+  document.getElementById('start-status').textContent='Not set';
+  document.getElementById('finish-status').textContent='Not set';
+  document.getElementById('start-race-btn').disabled=true;
+  showView('view-setup');
+}
+function setFinishMode(mode){
+  finishMode=mode;
+  document.getElementById('tab-manual').classList.toggle('active', mode==='manual');
+  document.getElementById('tab-walk').classList.toggle('active', mode==='walk');
+  document.getElementById('finish-manual').style.display = mode==='manual' ? 'block':'none';
+  document.getElementById('finish-walk').style.display = mode==='walk' ? 'block':'none';
+}
+function updateBearing(v){
+  bearing = Number(v);
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const idx = Math.round(bearing/22.5)%16;
+  document.getElementById('bearing-readout').textContent = bearing+'° '+dirs[idx];
+  recalcManualFinish();
+}
+document.getElementById('dist-input').addEventListener('input', recalcManualFinish);
+
+function recalcManualFinish(){
+  if(!start) return;
+  const distM = Number(document.getElementById('dist-input').value)||0;
+  finish = destPoint(start.lat, start.lon, bearing, distM);
+  document.getElementById('finish-status').textContent =
+    (distM/1609.34).toFixed(2)+' mi away · bearing '+bearing+'°';
+  document.getElementById('start-race-btn').disabled = false;
+}
+
+/* ---------------- geolocation capture ---------------- */
+function geoErrorDetail(err){
+  // PERMISSION_DENIED=1, POSITION_UNAVAILABLE=2, TIMEOUT=3
+  const codes = {1:'Permission denied — the page (or its container) was not allowed to access location.',
+                 2:'Position unavailable — device could not determine a location.',
+                 3:'Timed out waiting for a location fix.'};
+  return (codes[err.code] || 'Unknown error') + ' (code '+err.code+': '+(err.message||'')+')';
+}
+function captureStart(){
+  if(!navigator.geolocation){
+    document.getElementById('start-status').textContent='Geolocation not supported in this browser';
+    return;
+  }
+  document.getElementById('start-status').textContent='Locating…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    start = {lat:pos.coords.latitude, lon:pos.coords.longitude};
+    document.getElementById('start-status').textContent =
+      start.lat.toFixed(5)+', '+start.lon.toFixed(5);
+    if(finishMode==='manual') recalcManualFinish();
+  }, err=>{
+    document.getElementById('start-status').textContent='Could not get location';
+    showGeoDiag('start', geoErrorDetail(err));
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+}
+function captureFinishWalk(){
+  if(!start){ document.getElementById('finish-status').textContent='Set your start point first'; return; }
+  if(!navigator.geolocation){
+    document.getElementById('finish-status').textContent='Geolocation not supported in this browser';
+    return;
+  }
+  document.getElementById('finish-status').textContent='Locating…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    finish = {lat:pos.coords.latitude, lon:pos.coords.longitude};
+    const d = haversine(start.lat,start.lon,finish.lat,finish.lon);
+    document.getElementById('finish-status').textContent = (d/1609.34).toFixed(2)+' mi away';
+    document.getElementById('start-race-btn').disabled = false;
+  }, err=>{
+    document.getElementById('finish-status').textContent='Could not get location';
+    showGeoDiag('finish', geoErrorDetail(err));
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+}
+function showGeoDiag(which, msg){
+  const existing = document.getElementById('gps-diag-'+which);
+  if(existing) existing.remove();
+  const el = document.createElement('div');
+  el.className='gps-diag'; el.id='gps-diag-'+which; el.textContent = msg;
+  document.getElementById(which==='start' ? 'start-status':'finish-status').insertAdjacentElement('afterend', el);
+}
+function toggleManual(which){
+  const el = document.getElementById('manual-'+which);
+  el.style.display = el.style.display==='none' ? 'block':'none';
+}
+function applyManualStart(){
+  const lat = Number(document.getElementById('manual-start-lat').value);
+  const lon = Number(document.getElementById('manual-start-lon').value);
+  if(!isFinite(lat) || !isFinite(lon) || lat===0 && lon===0){ alert('Enter valid latitude and longitude.'); return; }
+  start = {lat,lon};
+  document.getElementById('start-status').textContent = lat.toFixed(5)+', '+lon.toFixed(5)+' (manual)';
+  if(finishMode==='manual') recalcManualFinish();
+}
+function applyManualFinish(){
+  if(!start){ alert('Set your start point first.'); return; }
+  const lat = Number(document.getElementById('manual-finish-lat').value);
+  const lon = Number(document.getElementById('manual-finish-lon').value);
+  if(!isFinite(lat) || !isFinite(lon) || lat===0 && lon===0){ alert('Enter valid latitude and longitude.'); return; }
+  finish = {lat,lon};
+  const d = haversine(start.lat,start.lon,finish.lat,finish.lon);
+  document.getElementById('finish-status').textContent = (d/1609.34).toFixed(2)+' mi away (manual)';
+  document.getElementById('start-race-btn').disabled = false;
+}
+
+/* ---------------- race tracking ---------------- */
+function beginRace(){
+  if(!start || !finish) return;
+  path=[]; pathLocal=[]; cumDist=0; lastPoint=null; deviations=[]; fixCount=0;
+  startTime=Date.now();
+  showView('view-race');
+  document.getElementById('gps-status').textContent='Waiting for GPS…';
+  document.getElementById('gps-status').className='gps-status wait';
+  document.getElementById('gps-fixes').textContent='Fixes: 0';
+  document.getElementById('race-gps-diag').textContent='';
+
+  timerInt = setInterval(updateTimer, 1000);
+
+  if(navigator.geolocation){
+    watchId = navigator.geolocation.watchPosition(onPosition, onPosError,
+      {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+  } else {
+    document.getElementById('gps-status').textContent='No GPS available';
+  }
+  drawRaceSvg();
+}
+function onPosError(err){
+  document.getElementById('gps-status').textContent='GPS error';
+  document.getElementById('gps-status').className='gps-status wait';
+  document.getElementById('race-gps-diag').textContent = geoErrorDetail(err);
+}
+function onPosition(pos){
+  fixCount++;
+  document.getElementById('gps-status').textContent='GPS locked';
+  document.getElementById('gps-status').className='gps-status ok';
+  document.getElementById('gps-fixes').textContent='Fixes: '+fixCount+' · ±'+Math.round(pos.coords.accuracy||0)+'m';
+  document.getElementById('race-gps-diag').textContent='';
+  registerPoint(pos.coords.latitude, pos.coords.longitude);
+}
+function registerPoint(lat, lon){
+  const p = {lat, lon, t:Date.now()};
+  if(lastPoint){
+    const segD = haversine(lastPoint.lat,lastPoint.lon,p.lat,p.lon);
+    if(segD > 1) { cumDist += segD; path.push(p); }
+  } else {
+    path.push(p);
+  }
+  lastPoint = p;
+
+  const loc = toLocal(p.lat,p.lon,start.lat,start.lon);
+  pathLocal.push(loc);
+  const fLoc = toLocal(finish.lat,finish.lon,start.lat,start.lon);
+  const dev = pointToSegDist(loc.x,loc.y,0,0,fLoc.x,fLoc.y);
+  deviations.push(dev);
+
+  document.getElementById('hud-deviation').textContent = Math.round(dev*3.28084)+' FT';
+  document.getElementById('stat-dist').textContent = (cumDist/1609.34).toFixed(2);
+  const idealD = haversine(start.lat,start.lon,finish.lat,finish.lon);
+  const straightness = cumDist>0 ? Math.min(100, (idealD/cumDist)*100) : 100;
+  document.getElementById('stat-straight').textContent = cumDist>0 ? Math.round(straightness)+'%' : '—';
+
+  drawRaceSvg();
+
+  const distToFinish = haversine(p.lat,p.lon,finish.lat,finish.lon);
+  if(distToFinish < 15 && cumDist > 10){
+    finishRace(false);
+  }
+}
+function simulateStep(){
+  // Demo-only: nudges a synthetic position toward the finish with some jitter,
+  // so path rendering can be verified without relying on live GPS.
+  const fLoc = toLocal(finish.lat, finish.lon, start.lat, start.lon);
+  const curLoc = pathLocal.length ? pathLocal[pathLocal.length-1] : {x:0,y:0};
+  const remaining = {x: fLoc.x-curLoc.x, y: fLoc.y-curLoc.y};
+  const stepFrac = 0.12;
+  const jitter = (Math.max(Math.abs(fLoc.x),Math.abs(fLoc.y)) || 50) * 0.06;
+  const nx = curLoc.x + remaining.x*stepFrac + (Math.random()-0.5)*jitter;
+  const ny = curLoc.y + remaining.y*stepFrac + (Math.random()-0.5)*jitter;
+  // convert local meters back to lat/lon relative to start
+  const lat = start.lat + (ny / R_EARTH) * (180/Math.PI);
+  const lon = start.lon + (nx / (R_EARTH*Math.cos(toRad(start.lat)))) * (180/Math.PI);
+  document.getElementById('gps-status').textContent='Simulated point added';
+  document.getElementById('gps-status').className='gps-status ok';
+  registerPoint(lat, lon);
+}
+function updateTimer(){
+  const el = Math.floor((Date.now()-startTime)/1000);
+  const m = String(Math.floor(el/60)).padStart(2,'0');
+  const s = String(el%60).padStart(2,'0');
+  document.getElementById('stat-time').textContent = m+':'+s;
+}
+
+function drawRaceSvg(){
+  const svg = document.getElementById('race-svg');
+  const fLoc = toLocal(finish.lat,finish.lon,start.lat,start.lon);
+  let minX=Math.min(0,fLoc.x), maxX=Math.max(0,fLoc.x);
+  let minY=Math.min(0,fLoc.y), maxY=Math.max(0,fLoc.y);
+  pathLocal.forEach(p=>{ minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); });
+  const padX = Math.max((maxX-minX)*0.25, 15);
+  const padY = Math.max((maxY-minY)*0.25, 15);
+  minX-=padX; maxX+=padX; minY-=padY; maxY+=padY;
+  const w = maxX-minX, h = maxY-minY;
+  const size = Math.max(w,h);
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  const vbX = cx-size/2, vbY = -(cy+size/2); // flip y for screen (north up)
+  svg.setAttribute('viewBox', vbX+' '+vbY+' '+size+' '+size);
+
+  let html='';
+  // grid (decorative, abstract)
+  html += '<g stroke="#0D2630" stroke-width="'+(size*0.003)+'">';
+  for(let i=-2;i<=2;i++){
+    html += '<line x1="'+(vbX)+'" y1="'+(i*size/4)+'" x2="'+(vbX+size)+'" y2="'+(i*size/4)+'"/>';
+    html += '<line x1="'+(i*size/4)+'" y1="'+(vbY)+'" x2="'+(i*size/4)+'" y2="'+(vbY+size)+'"/>';
+  }
+  html += '</g>';
+  // crow line
+  html += '<line x1="0" y1="0" x2="'+fLoc.x+'" y2="'+(-fLoc.y)+'" stroke="#4DF3FF" stroke-width="'+(size*0.006)+'" filter="url(#glow)"/>';
+  // actual path
+  if(pathLocal.length>1){
+    let d = 'M '+pathLocal[0].x+' '+(-pathLocal[0].y);
+    for(let i=1;i<pathLocal.length;i++) d += ' L '+pathLocal[i].x+' '+(-pathLocal[i].y);
+    html += '<path d="'+d+'" fill="none" stroke="#FF8A1F" stroke-width="'+(size*0.008)+'" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>';
+  }
+  // markers
+  html += '<circle cx="0" cy="0" r="'+(size*0.014)+'" fill="#03070B" stroke="#4DF3FF" stroke-width="'+(size*0.004)+'"/>';
+  html += '<circle cx="'+fLoc.x+'" cy="'+(-fLoc.y)+'" r="'+(size*0.018)+'" fill="none" stroke="#4DF3FF" stroke-width="'+(size*0.005)+'" filter="url(#glow)"/>';
+  if(pathLocal.length>0){
+    const last = pathLocal[pathLocal.length-1];
+    html += '<circle cx="'+last.x+'" cy="'+(-last.y)+'" r="'+(size*0.014)+'" fill="#FF8A1F" filter="url(#glow)"/>';
+  }
+  svg.innerHTML = html;
+}
+
+/* ---------------- finish + scoring ---------------- */
+function finishRace(manual){
+  if(watchId!==null) navigator.geolocation.clearWatch(watchId);
+  clearInterval(timerInt);
+
+  const elapsedMin = (Date.now()-startTime)/60000;
+  const idealD = haversine(start.lat,start.lon,finish.lat,finish.lon);
+  const traveledD = Math.max(cumDist, idealD*0.5, 1);
+  const straightness = Math.min(100, (idealD/traveledD)*100);
+  const avgDev = deviations.length ? deviations.reduce((a,b)=>a+b,0)/deviations.length : 0;
+  const maxDev = deviations.length ? Math.max(...deviations) : 0;
+  const paceMinPerKm = elapsedMin / (traveledD/1000 || 1);
+  const refPace = 12;
+  const paceScore = Math.min(120, (refPace/paceMinPerKm)*100 || 0);
+  const crowScore = Math.round(straightness*0.65 + Math.min(paceScore,120)*0.35);
+
+  const race = {
+    id: 'race_'+Date.now(),
+    date: new Date().toISOString(),
+    elapsedMin, idealD, traveledD, straightness, avgDev, maxDev, crowScore
+  };
+  saveRace(race);
+  renderScore(race);
+  showView('view-score');
+}
+
+function renderScore(race){
+  document.getElementById('score-num').textContent = race.crowScore;
+  document.getElementById('score-tag').textContent = race.crowScore>=80 ? 'Clean flight' : (race.crowScore>=50 ? 'Flight complete' : 'Scenic route');
+
+  const mins = Math.floor(race.elapsedMin);
+  const secs = Math.round((race.elapsedMin-mins)*60);
+  document.getElementById('result-stats').innerHTML = `
+    <div><div class="num">${mins}:${String(secs).padStart(2,'0')}</div><div class="lbl">Time</div></div>
+    <div><div class="num">${race.straightness.toFixed(1)}%</div><div class="lbl">Straightness</div></div>
+    <div><div class="num">${(race.traveledD/1609.34).toFixed(2)} MI</div><div class="lbl">Distance</div></div>
+    <div><div class="num">${Math.round(race.avgDev*3.28084)} FT</div><div class="lbl">Avg deviation</div></div>
+    <div><div class="num">${Math.round(race.maxDev*3.28084)} FT</div><div class="lbl">Max deviation</div></div>
+    <div><div class="num">${(race.idealD/1609.34).toFixed(2)} MI</div><div class="lbl">Ideal distance</div></div>
+  `;
+
+  const svg = document.getElementById('result-svg');
+  const fLoc = toLocal(finish.lat,finish.lon,start.lat,start.lon);
+  let minX=Math.min(0,fLoc.x), maxX=Math.max(0,fLoc.x);
+  let minY=Math.min(0,fLoc.y), maxY=Math.max(0,fLoc.y);
+  pathLocal.forEach(p=>{ minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); });
+  const padX=Math.max((maxX-minX)*0.2,10), padY=Math.max((maxY-minY)*0.4,10);
+  minX-=padX; maxX+=padX; minY-=padY; maxY+=padY;
+  const w=maxX-minX, h=maxY-minY;
+  svg.setAttribute('viewBox', minX+' '+(-maxY)+' '+w+' '+h);
+  let html = '<line x1="0" y1="0" x2="'+fLoc.x+'" y2="'+(-fLoc.y)+'" stroke="#4DF3FF" stroke-width="'+(w*0.006)+'" filter="url(#glow)"/>';
+  if(pathLocal.length>1){
+    let d='M '+pathLocal[0].x+' '+(-pathLocal[0].y);
+    for(let i=1;i<pathLocal.length;i++) d+=' L '+pathLocal[i].x+' '+(-pathLocal[i].y);
+    html += '<path d="'+d+'" fill="none" stroke="#FF8A1F" stroke-width="'+(w*0.01)+'" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>';
+  }
+  html += '<circle cx="0" cy="0" r="'+(w*0.02)+'" fill="#03070B" stroke="#4DF3FF" stroke-width="'+(w*0.005)+'"/><circle cx="'+fLoc.x+'" cy="'+(-fLoc.y)+'" r="'+(w*0.02)+'" fill="#4DF3FF" filter="url(#glow)"/>';
+  svg.innerHTML = html;
+}
+
+/* ---------------- storage (plain localStorage — works on any real host) ---------------- */
+const STORAGE_PREFIX = 'atcf_race_';
+async function saveRace(race){
+  try{ localStorage.setItem(STORAGE_PREFIX+race.id, JSON.stringify(race)); }
+  catch(e){ console.error('storage set failed', e); }
+}
+async function loadAllRaces(){
+  try{
+    const races = [];
+    for(let i=0;i<localStorage.length;i++){
+      const k = localStorage.key(i);
+      if(k && k.indexOf(STORAGE_PREFIX)===0){
+        try{ races.push(JSON.parse(localStorage.getItem(k))); }catch(e){}
+      }
+    }
+    races.sort((a,b)=> new Date(b.date)-new Date(a.date));
+    return races;
+  }catch(e){ return []; }
+}
+async function clearHistory(){
+  const races = await loadAllRaces();
+  for(const r of races){ try{ localStorage.removeItem(STORAGE_PREFIX+r.id); }catch(e){} }
+  renderProfile(); renderHome();
+}
+
+/* ---------------- render lists ---------------- */
+async function renderHome(){
+  const races = await loadAllRaces();
+  const statsEl = document.getElementById('home-stats');
+  const histEl = document.getElementById('home-history');
+  if(races.length===0){
+    statsEl.innerHTML = tile('0','Races')+tile('—','Avg score')+tile('0.0','Miles');
+    histEl.innerHTML = '<div class="empty-note">No races yet. Your first flight starts above.</div>';
+    return;
+  }
+  const avgScore = Math.round(races.reduce((a,r)=>a+r.crowScore,0)/races.length);
+  const totalMi = races.reduce((a,r)=>a+r.traveledD,0)/1609.34;
+  statsEl.innerHTML = tile(races.length,'Races')+tile(avgScore,'Avg score')+tile(totalMi.toFixed(1),'Miles');
+  histEl.innerHTML = races.slice(0,5).map(r=>`
+    <div class="history-row">
+      <div><div class="hl">${(r.idealD/1609.34).toFixed(2)} mi flight</div><div class="hd">${new Date(r.date).toLocaleDateString()}</div></div>
+      <div class="hr">${r.crowScore}</div>
+    </div>`).join('');
+}
+async function renderProfile(){
+  const races = await loadAllRaces();
+  const statsEl = document.getElementById('profile-stats');
+  const histEl = document.getElementById('profile-history');
+  if(races.length===0){
+    statsEl.innerHTML = tile('0','Races')+tile('—','Best straight')+tile('0.0','Miles');
+    histEl.innerHTML = '<div class="empty-note">No races yet.</div>';
+    return;
+  }
+  const bestStraight = Math.max(...races.map(r=>r.straightness));
+  const totalMi = races.reduce((a,r)=>a+r.traveledD,0)/1609.34;
+  statsEl.innerHTML = tile(races.length,'Races')+tile(bestStraight.toFixed(0)+'%','Best straight')+tile(totalMi.toFixed(1),'Miles');
+  histEl.innerHTML = races.map(r=>`
+    <div class="history-row">
+      <div><div class="hl">${(r.idealD/1609.34).toFixed(2)} mi · ${r.straightness.toFixed(0)}% straight</div><div class="hd">${new Date(r.date).toLocaleString()}</div></div>
+      <div class="hr">${r.crowScore}</div>
+    </div>`).join('');
+}
+function tile(num,lbl){ return `<div class="stat-tile"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`; }
+
+/* ---------------- clock ---------------- */
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+setInterval(tickClock, 30000); tickClock();
+
+/* ---------------- init ---------------- */
+renderHome();
+</script>
+</body>
+</html>
